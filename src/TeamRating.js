@@ -116,22 +116,20 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
 
   return (
     <div style={{ maxWidth: 420, margin: '0 auto' }}>
-      <div style={{ display: 'flex', width: 'fit-content', margin: '0 auto 8px', padding: 3, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
-        {[['month', 'Месяц'], ['all', 'Всё время']].map(([key, label]) => (
+      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', width: 230, margin: '0 auto 10px', padding: 4, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
+        <span aria-hidden="true" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: 'calc(50% - 4px)', borderRadius: 999,
+          background: 'linear-gradient(120deg,#2f4cff,#a855f7)', boxShadow: '0 4px 14px #5b4cff66',
+          transform: `translateX(${period === 'all' ? '100%' : '0'})`, transition: 'transform .45s cubic-bezier(.3,1.4,.5,1)' }} />
+        {[['month', '🔥 Сезон'], ['all', '👑 Легенды']].map(([key, label]) => (
           <button key={key} type="button" aria-pressed={period === key} onClick={() => { setMode(key); setSel(null); }}
-            style={{ border: 0, borderRadius: 999, padding: '6px 16px', font: 'inherit', fontSize: 13, color: 'inherit', cursor: 'pointer',
-              background: period === key ? 'rgba(128,128,140,.35)' : 'transparent' }}>
+            style={{ position: 'relative', border: 0, background: 'none', padding: '7px 0', font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', cursor: 'pointer' }}>
             {label}
           </button>
         ))}
       </div>
-      <Crew key={period} people={ranked} sel={sel} total={total} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete}
+      {error && <p style={{ textAlign: 'center', fontSize: 13 }}>Не удалось загрузить рейтинг</p>}
+      <Crew people={ranked} sel={sel} total={total} goal={period === 'month' ? GOAL : 0} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete}
         ring={<canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />} />
-      {(error || period === 'month') && (
-        <p style={{ textAlign: 'center', fontSize: 13, opacity: 0.65, margin: '10px 0 0' }}>
-          {error ? 'Не удалось загрузить рейтинг' : total < GOAL ? `До общей цели ${GOAL} осталось ${GOAL - total}` : 'Цель команды выполнена! 🎉'}
-        </p>
-      )}
     </div>
   );
 }

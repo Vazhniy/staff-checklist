@@ -7,8 +7,19 @@ const CSS = `
 .crew.team{opacity:0}
 .crew-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .crew-slide b{font-size:24px}.crew-slide small{opacity:.6;font-size:11px}
-.crew-face{width:66%;height:auto;animation:crewFloat 3.2s ease-in-out infinite}
+.crew-face{width:66%;height:auto;animation:crewFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}
 .crew-over{position:absolute;inset:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;transition:opacity .45s ease}
+.crew-ear{transform-box:fill-box;transform-origin:50% 100%;animation:crewEar 3.6s ease-in-out infinite}
+@keyframes crewEar{0%,68%,100%{transform:rotate(0)}74%{transform:rotate(-11deg)}80%{transform:rotate(6deg)}86%{transform:rotate(-4deg)}}
+.crew-card{margin-top:10px;padding:12px;border-radius:22px;background:rgba(128,128,140,.13);min-height:104px;animation:crewIn .45s ease both}
+.crew-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
+.crew-stats div+div{border-left:1px solid rgba(128,128,140,.25)}
+.crew-stats b{display:block;font-size:21px}.crew-stats small{opacity:.55;font-size:11px}
+.crew-track{height:6px;border-radius:3px;background:rgba(128,128,140,.25);margin-top:10px;overflow:hidden}
+.crew-track i{display:block;height:100%;border-radius:3px;transition:width .8s ease}
+@keyframes crewIn{from{opacity:0;transform:translateY(8px)}}
+@keyframes crewFloat{0%,100%{transform:translateY(0) rotate(-3deg)}25%{transform:translateY(-6px) scale(.98,1.03)}50%{transform:translateY(0) rotate(3deg) scale(1.03,.97)}75%{transform:translateY(-6px)}}
+@keyframes crewBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 .crew-eyes{transform-origin:60px 52px;animation:crewBlink 4s infinite}
 .crew-thought{position:absolute;left:0;right:0;bottom:calc(100% - 26%);display:flex;flex-direction:column-reverse;align-items:center;pointer-events:none;z-index:3;transition:opacity .6s ease,transform .6s ease}
 .crew-thought.out{opacity:0;transform:translateY(-10px) scale(.9)}
@@ -26,7 +37,7 @@ const CSS = `
 @keyframes crewRise{0%{opacity:0;transform:translate(var(--x),50px) scale(.5)}30%{opacity:1}100%{opacity:0;transform:translate(var(--x),-95px) scale(1.2)}}
 @keyframes crewFall{0%{opacity:0;transform:translate(var(--x),-90px) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),75px) rotate(var(--r))}}
 @keyframes crewOrbit{0%{opacity:0;transform:rotate(var(--a)) translateX(85px) rotate(calc(-1*var(--a)))}20%,80%{opacity:1}100%{opacity:0;transform:rotate(calc(var(--a) + 360deg)) translateX(85px) rotate(calc(-1*var(--a) - 360deg))}}
-@media(prefers-reduced-motion:reduce){.crew-face,.crew-eyes,.crew-dot,.crew-cloud{animation:none}.crew-fx{display:none}}
+@media(prefers-reduced-motion:reduce){.crew-face,.crew-ear,.crew-card,.crew-eyes,.crew-dot,.crew-cloud{animation:none}.crew-fx{display:none}}
 `;
 
 // свои смайлы: у каждого своя пара глаз и рот
@@ -131,7 +142,46 @@ const JOKES = {
   ],
 };
 
-function Face({ id, color, mood }) {
+// зверята: всё, что отличает одного от другого (уши за головой и мордочка поверх)
+const pair = (left) => (
+  <>
+    <g className="crew-ear">{left}</g>
+    <g transform="matrix(-1 0 0 1 120 0)"><g className="crew-ear">{left}</g></g>
+  </>
+);
+const nose = <ellipse cx="60" cy="66" rx="6" ry="4" fill="#2a1f2d" />;
+const ANIMALS = [
+  { name: 'Кот', back: (c) => pair(<><path d="M14 52L18 2L52 20Z" fill={c} /><path d="M22 36L23 14L40 23Z" fill="#ffffff70" /></>),
+    front: <>{nose}<path d="M30 68L4 63M30 75L6 80M90 68l26-5M90 75l24 5" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" /></> },
+  { name: 'Мишка', back: (c) => pair(<><circle cx="25" cy="22" r="19" fill={c} /><circle cx="25" cy="22" r="9" fill="#00000030" /></>),
+    front: <><ellipse cx="60" cy="79" rx="27" ry="20" fill="#00000024" />{nose}</> },
+  { name: 'Заяц', back: (c) => pair(<><ellipse cx="38" cy="4" rx="13" ry="34" fill={c} transform="rotate(-10 38 4)" /><ellipse cx="38" cy="4" rx="5" ry="23" fill="#ffffff70" transform="rotate(-10 38 4)" /></>),
+    front: <>{nose}<path d="M54 94h12v10H54zM60 94v10" fill="#fff" stroke="#2a1f2d" strokeWidth="1.5" /></> },
+  { name: 'Лягушка', back: (c) => pair(<circle cx="36" cy="24" r="22" fill={c} />),
+    front: <><circle cx="24" cy="70" r="8" fill="#ffffff45" /><circle cx="96" cy="70" r="8" fill="#ffffff45" /></> },
+  { name: 'Панда', back: () => pair(<circle cx="22" cy="24" r="18" fill="#2a1f2d" />),
+    front: <><ellipse cx="42" cy="54" rx="17" ry="20" fill="#2a1f2dcc" transform="rotate(28 42 54)" /><ellipse cx="78" cy="54" rx="17" ry="20" fill="#2a1f2dcc" transform="rotate(-28 78 54)" />{nose}</> },
+  { name: 'Свин', back: (c) => pair(<path d="M16 44Q6 6 50 18Z" fill={c} />),
+    front: <><ellipse cx="60" cy="66" rx="17" ry="11" fill="#ffffff55" /><circle cx="54" cy="66" r="3" fill="#2a1f2d" /><circle cx="66" cy="66" r="3" fill="#2a1f2d" /></> },
+  { name: 'Сова', back: (c) => pair(<path d="M10 46L14 4L46 18Z" fill={c} />),
+    front: <><circle cx="43" cy="52" r="17" fill="#00000030" /><circle cx="77" cy="52" r="17" fill="#00000030" /><path d="M52 63h16L60 74Z" fill="#ffb300" /></> },
+  { name: 'Пёс', back: () => pair(<ellipse cx="12" cy="46" rx="15" ry="34" fill="#00000055" transform="rotate(18 12 46)" />),
+    front: <><ellipse cx="60" cy="77" rx="24" ry="18" fill="#ffffff30" />{nose}</> },
+];
+
+// у каждого свой зверь, без повторов, пока зверей хватает
+function zoo(people) {
+  const used = new Set(), out = {};
+  [...people].sort((a, b) => String(a.id).localeCompare(String(b.id))).forEach((x) => {
+    let n = hash(x.id) % ANIMALS.length;
+    for (let k = 0; k < ANIMALS.length && used.has(n); k++) n = (n + 1) % ANIMALS.length;
+    used.add(n);
+    out[x.id] = ANIMALS[n];
+  });
+  return out;
+}
+
+function Face({ id, color, mood, animal }) {
   const h = hash(id);
   const last = useRef('joy');
   if (mood) last.current = mood;
@@ -143,15 +193,17 @@ function Face({ id, color, mood }) {
     </g>
   );
   return (
-    <svg className="crew-face" viewBox="-10 -10 140 140" style={{ filter: `drop-shadow(0 0 18px ${color})` }} aria-hidden="true">
-      <rect x="8" y="8" width="104" height="104" rx={h % 2 ? 52 : 40} fill={color} />
+    <svg className="crew-face" viewBox="-12 -34 144 160" style={{ filter: `drop-shadow(0 0 18px ${color})` }} aria-hidden="true">
+      {animal.back(color)}
+      <ellipse cx="60" cy="62" rx="55" ry="50" fill={color} />
+      {animal.front}
       {layer(EYES[h % EYES.length], MOUTHS[(h >>> 3) % MOUTHS.length], !mood, true)}
       {layer(eyes, mouth, !!mood, false)}
     </svg>
   );
 }
 
-export default function Crew({ people, sel, total, ring, onSelect, history, isAdmin, onDelete }) {
+export default function Crew({ people, sel, total, goal, ring, onSelect, history, isAdmin, onDelete }) {
   const box = useRef(null);
   const [index, setIndex] = useState(0);
   const [thought, setThought] = useState(null);
@@ -183,6 +235,7 @@ export default function Crew({ people, sel, total, ring, onSelect, history, isAd
   };
 
   if (!people.length) return null;
+  const animals = zoo(people);
   const i = Math.min(index, people.length - 1);
   const p = people[i];
   const leader = people[0].score;
@@ -214,7 +267,6 @@ export default function Crew({ people, sel, total, ring, onSelect, history, isAd
     box.current.scrollTo({ left: n * box.current.firstChild.offsetWidth, behavior: 'smooth' });
     setIndex(n);
   };
-  const chip = { background: 'rgba(128,128,140,.18)', borderRadius: 8, padding: '5px 9px', fontSize: 12 };
   const center = { display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 };
   const team = sel === null;
   const mine = thought && !team && thought.id === p.id;
@@ -235,7 +287,7 @@ export default function Crew({ people, sel, total, ring, onSelect, history, isAd
           {people.map((x) => (
             <div key={x.id} className="crew-slide">
               <div ref={(el) => { stages.current[x.id] = el; }} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-                <Face id={x.id} color={x.color} mood={thought && thought.id === x.id && !thought.out ? thought.mood : null} />
+                <Face id={x.id} color={x.color} animal={animals[x.id]} mood={thought && thought.id === x.id && !thought.out ? thought.mood : null} />
               </div>
               <b>{x.score}</b>
               <small>{x.employee.first_name}</small>
@@ -262,18 +314,38 @@ export default function Crew({ people, sel, total, ring, onSelect, history, isAd
             style={{ width: 9, height: 9, minWidth: 0, minHeight: 0, padding: 0, border: 0, borderRadius: 5, background: x.color, opacity: !team && n === i ? 1 : 0.35 }} />
         ))}
       </div>
-      {!team && (
-        <>
-          <h3 style={{ margin: '8px 0 0', fontSize: 17 }}>{p.name}</h3>
-          <div style={center}>
-            <span style={chip}>{p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : '🏅'} {i + 1} место</span>
-            <span style={chip}>✅ {tasks} задач</span>
-            <span style={chip}>🏆 {p.employee.points || 0}</span>
-            {isAdmin && (
-              <button type="button" aria-label="Удалить сотрудника" style={{ ...chip, border: 0, color: '#ff6a57' }} onClick={() => onDelete(p.id)}>Удалить</button>
-            )}
+      {team ? (
+        <div className="crew-card" key="team">
+          <b>Команда «На дне»</b>
+          <div className="crew-stats">
+            <div><b>{people.length}</b><small>в строю</small></div>
+            <div><b>{history.filter((h) => people.some((x) => x.id === h.employee_id)).length}</b><small>задач</small></div>
+            <div><b>👑 {leader ? people[0].employee.first_name : '—'}</b><small>лидер</small></div>
           </div>
-        </>
+          {goal && (
+            <>
+              <div className="crew-track"><i style={{ width: `${Math.min(100, (total / goal) * 100)}%`, background: 'linear-gradient(90deg,#2f4cff,#00b39a,#ff6a57)' }} /></div>
+              <small style={{ opacity: 0.55, fontSize: 11 }}>{total < goal ? `До цели ${goal}: ещё ${goal - total}` : 'Цель взята! 🎉'}</small>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="crew-card" key={p.id} style={{ background: `linear-gradient(160deg, ${p.color}40, rgba(128,128,140,.1) 70%)` }}>
+          <b>{animals[p.id].name} {p.name}</b>
+          <div className="crew-stats">
+            <div><b>{p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b><small>место</small></div>
+            <div><b>{tasks}</b><small>задач</small></div>
+            <div><b>{p.employee.points || 0}</b><small>🏆 кошелёк</small></div>
+          </div>
+          <div className="crew-track"><i style={{ width: `${leader ? (p.score / leader) * 100 : 0}%`, background: p.color }} /></div>
+          <small style={{ opacity: 0.55, fontSize: 11 }}>
+            {!leader ? 'Гонка ещё не началась' : p.score === leader ? 'Впереди всех' : `До лидера: ${leader - p.score}`}
+          </small>
+          {isAdmin && (
+            <button type="button" aria-label="Удалить сотрудника" onClick={() => onDelete(p.id)}
+              style={{ display: 'block', margin: '2px auto 0', border: 0, background: 'none', color: '#ff6a57', fontSize: 11, padding: 4 }}>Удалить сотрудника</button>
+          )}
+        </div>
       )}
     </div>
   );
