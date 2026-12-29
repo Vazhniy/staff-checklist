@@ -35,16 +35,16 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
     .map((e, i) => ({ id: e.id, name: `${e.first_name} ${e.last_name || ''}`.trim(), employee: e, color: COLORS[i % COLORS.length], score: scores[e.id] || 0 }));
   const ranked = [...people].sort((a, b) => b.score - a.score);
   const total = people.reduce((s, p) => s + p.score, 0);
-  const picked = people.find((p) => p.id === sel);
 
   const data = useRef({ people, sel, period });
   data.current = { people, sel, period };
 
   useEffect(() => {
-    const cx = canvas.current.getContext('2d');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame;
     const draw = (now) => {
+      if (!canvas.current) { frame = requestAnimationFrame(draw); return; }
+      const cx = canvas.current.getContext('2d');
       const { people, sel, period } = data.current;
       const parts = people.map((p) => {
         const prev = shown.current[p.id] || 0;
@@ -115,31 +115,23 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
 
 
   return (
-    <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
-      <div style={{ display: 'flex', width: 'fit-content', margin: '0 auto 16px', padding: 4, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
+    <div style={{ maxWidth: 420, margin: '0 auto' }}>
+      <div style={{ display: 'flex', width: 'fit-content', margin: '0 auto 8px', padding: 3, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
         {[['month', 'Месяц'], ['all', 'Всё время']].map(([key, label]) => (
           <button key={key} type="button" aria-pressed={period === key} onClick={() => { setMode(key); setSel(null); }}
-            style={{ border: 0, borderRadius: 999, padding: '8px 18px', font: 'inherit', fontSize: 13, color: 'inherit', cursor: 'pointer',
+            style={{ border: 0, borderRadius: 999, padding: '6px 16px', font: 'inherit', fontSize: 13, color: 'inherit', cursor: 'pointer',
               background: period === key ? 'rgba(128,128,140,.35)' : 'transparent' }}>
             {label}
           </button>
         ))}
       </div>
-      <div role="button" tabIndex={0} aria-label="Показать всю команду" onClick={() => setSel(null)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSel(null); }}
-        style={{ position: 'relative', maxWidth: 240, margin: '0 auto', cursor: 'pointer', borderRadius: '50%', WebkitTapHighlightColor: 'transparent' }}>
-        <canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <b style={{ fontSize: 48 }}>{picked ? picked.score : total}</b>
-          <span style={{ opacity: 0.6, fontSize: 13 }}>{picked ? picked.employee.first_name : 'баллов у команды'}</span>
-        </div>
-      </div>
+      <Crew key={period} people={ranked} sel={sel} total={total} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete}
+        ring={<canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />} />
       {(error || period === 'month') && (
         <p style={{ textAlign: 'center', fontSize: 13, opacity: 0.65, margin: '10px 0 0' }}>
           {error ? 'Не удалось загрузить рейтинг' : total < GOAL ? `До общей цели ${GOAL} осталось ${GOAL - total}` : 'Цель команды выполнена! 🎉'}
         </p>
       )}
-      <Crew key={period} people={ranked} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete} />
     </div>
   );
 }
