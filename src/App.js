@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from './supabaseClient';
 import './App.css';
+import TeamRating from './TeamRating';
 
 const fade = {
   hidden: { opacity: 0 },
@@ -1036,7 +1037,6 @@ const App = () => {
         await loadStoreItems();
         await loadPurchasedItems();
         checkMonthReset();
-        setupDailyReset();
       })();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- временно, исправим при разбиении App.js на части
@@ -1052,37 +1052,6 @@ const App = () => {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- временно, исправим при разбиении App.js на части
   }, [employees, activeTab]);
-
-  const setupDailyReset = () => {
-    const now = new Date();
-    const currentTime = now.getHours() * 60 + now.getMinutes();
-    const resetTime = 10 * 60;
-    const minutesUntilReset = currentTime >= resetTime ? (24 * 60 - currentTime) + resetTime : resetTime - currentTime;
-    setTimeout(() => {
-      resetAllChecklists();
-      setInterval(resetAllChecklists, 24 * 60 * 60 * 1000);
-    }, minutesUntilReset * 60 * 1000);
-  };
-
-  const resetAllChecklists = async () => {
-    try {
-      const reset = (list) => list.map(i => ({ ...i, completed: false, completedBy: null }));
-      const r1 = reset(openingWeekday);
-      const r2 = reset(closingWeekday);
-      const r3 = reset(openingWeekend);
-      const r4 = reset(closingWeekend);
-      await updateChecklistOnServer('openingWeekday', r1);
-      await updateChecklistOnServer('closingWeekday', r2);
-      await updateChecklistOnServer('openingWeekend', r3);
-      await updateChecklistOnServer('closingWeekend', r4);
-      setOpeningWeekday(r1); setClosingWeekday(r2); setOpeningWeekend(r3); setClosingWeekend(r4);
-      setCompletedToday({});
-      showNotificationMessage('Чек-листы сброшены на новый день!', 'success');
-    } catch (e) {
-      console.error(e);
-      showNotificationMessage('Ошибка при сбросе чек-листов', 'error');
-    }
-  };
 
   const checkMonthReset = () => {
     const currentMonth = new Date().getMonth();
@@ -2636,49 +2605,10 @@ const App = () => {
                 </div>
               ) : (
                 <div className="employees-modern-container">
-                  <div className="leaderboard-podium">
-                    {sortedEmployees.slice(0, 3).map((employee, index) => (
-                      <motion.div 
-                        key={employee.id}
-                        className={`podium-card podium-${index + 1}`}
-                        initial={{ opacity: 0, y: 50 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.2 }}
-                        whileHover={{ scale: 1.05 }}
-                      >
-                        <div className="podium-rank">{index + 1}</div>
-                        <div className="podium-avatar">
-                          {employee.avatar_data ? (
-                            <img src={employee.avatar_data} alt="Аватар" />
-                          ) : employee.avatar_url ? (
-                            <img src={employee.avatar_url} alt="Аватар" />
-                          ) : (
-                            <div className="avatar-placeholder">
-                              {employee.first_name?.[0]}{employee.last_name?.[0]}
-                            </div>
-                          )}
-                        </div>
-                        <h4 className="podium-name">{employee.first_name} {employee.last_name}</h4>
-                        <p className="podium-position">{employee.position}</p>
-                        <div className="podium-stats">
-                          <div className="podium-stat">
-                            <span className="stat-icon">⭐</span>
-                            <span className="stat-value">{employee.rating || 0}</span>
-                          </div>
-                          <div className="podium-stat">
-                            <span className="stat-icon">🏆</span>
-                            <span className="stat-value">{employee.points || 0}</span>
-                          </div>
-                        </div>
-                        {isEmployeeActive(employee.id) && (
-                          <div className="podium-activity"></div>
-                        )}
-                      </motion.div>
-                    ))}
-                  </div>
+                  <TeamRating employees={employees} />
 
                   <div className="employees-grid">
-                    {sortedEmployees.slice(3).map((employee, index) => {
+                    {sortedEmployees.map((employee, index) => {
                       const isActive = isEmployeeActive(employee.id);
                       return (
                         <motion.div
@@ -2686,7 +2616,7 @@ const App = () => {
                           className={`employee-compact-card ${isActive ? 'active' : ''}`}
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: (index + 3) * 0.05 }}
+                          transition={{ delay: index * 0.05 }}
                           whileHover={{ 
                             scale: 1.02,
                             y: -5,
@@ -2694,7 +2624,6 @@ const App = () => {
                           }}
                         >
                           <div className="employee-compact-header">
-                            <div className="employee-rank">#{index + 4}</div>
                             {isActive && <div className="activity-pulse"></div>}
                             {currentEmployee.is_admin && (
                               <motion.button
