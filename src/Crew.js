@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 const CSS = `
 .crew{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 19% 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .crew::-webkit-scrollbar{display:none}
 .crew-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;transition:transform .35s,opacity .35s;transform:scale(.72);opacity:.45}
 .crew-slide.on{transform:none;opacity:1}
-.crew-face{width:150px;height:150px;animation:crewFloat 3.2s ease-in-out infinite}
+.crew-face{width:132px;height:132px;animation:crewFloat 3.2s ease-in-out infinite}
 .crew-eyes{transform-origin:60px 52px;animation:crewBlink 4s infinite}
 .crew-bubble{margin-top:-14px;position:relative;transform:rotate(-3deg);background:rgba(60,60,68,.92);color:#fff;border-radius:14px;padding:10px 14px;font-size:13px;text-align:center;max-width:220px}
 @keyframes crewFloat{50%{transform:translateY(-8px)}}
@@ -35,13 +35,9 @@ function Face({ id, color }) {
   );
 }
 
-export default function Crew({ people, sel, onSelect, history, isAdmin, onDelete }) {
+export default function Crew({ people, onSelect, history, isAdmin, onDelete }) {
   const box = useRef(null);
   const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (sel === null && box.current) { box.current.scrollLeft = 0; setIndex(0); }
-  }, [sel]);
 
   if (!people.length) return null;
   const i = Math.min(index, people.length - 1);
@@ -67,7 +63,7 @@ export default function Crew({ people, sel, onSelect, history, isAdmin, onDelete
   const center = { display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10 };
 
   return (
-    <div style={{ textAlign: 'center', borderRadius: 20, paddingBottom: 12, background: `linear-gradient(${p.color}33, transparent 60%)` }}>
+    <div style={{ textAlign: 'center', borderRadius: 24, marginTop: 14, paddingBottom: 12, background: `linear-gradient(${p.color}33, transparent 60%)` }}>
       <style>{CSS}</style>
       <div className="crew" ref={box} onScroll={onScroll}>
         {people.map((x, n) => (

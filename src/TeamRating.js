@@ -113,39 +113,33 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const row = { display: 'block', width: '100%', marginTop: 10, padding: '14px 16px', borderRadius: 16,
-    background: 'rgba(128,128,140,.14)', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
 
   return (
     <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        {[['month', 'За месяц'], ['all', 'За всё время']].map(([key, label]) => (
+      <div style={{ display: 'flex', width: 'fit-content', margin: '0 auto 16px', padding: 4, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
+        {[['month', 'Месяц'], ['all', 'Всё время']].map(([key, label]) => (
           <button key={key} type="button" aria-pressed={period === key} onClick={() => { setMode(key); setSel(null); }}
-            style={{ ...row, marginTop: 0, textAlign: 'center', padding: 10, border: `2px solid ${period === key ? '#2f4cff' : 'transparent'}` }}>
+            style={{ border: 0, borderRadius: 999, padding: '8px 18px', font: 'inherit', fontSize: 13, color: 'inherit', cursor: 'pointer',
+              background: period === key ? 'rgba(128,128,140,.35)' : 'transparent' }}>
             {label}
           </button>
         ))}
       </div>
-      <div style={{ position: 'relative', maxWidth: 300, margin: '0 auto' }}>
+      <div role="button" tabIndex={0} aria-label="Показать всю команду" onClick={() => setSel(null)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSel(null); }}
+        style={{ position: 'relative', maxWidth: 240, margin: '0 auto', cursor: 'pointer', borderRadius: '50%', WebkitTapHighlightColor: 'transparent' }}>
         <canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <b style={{ fontSize: 48 }}>{picked ? picked.score : total}</b>
-          <span style={{ opacity: 0.6, fontSize: 13 }}>{picked ? picked.name : 'баллов у команды'}</span>
+          <span style={{ opacity: 0.6, fontSize: 13 }}>{picked ? picked.employee.first_name : 'баллов у команды'}</span>
         </div>
       </div>
-      <p style={{ textAlign: 'center' }}>
-        {error ? 'Не удалось загрузить рейтинг' : period === 'all' ? 'Все заработанные баллы' : total < GOAL
-          ? `До общей цели ${GOAL} осталось ${GOAL - total}`
-          : 'Цель команды выполнена! 🎉'}
-      </p>
-      {sel !== null && (
-        <div style={{ textAlign: 'center' }}>
-          <button type="button" onClick={() => setSel(null)} style={{ ...row, width: 'auto', display: 'inline-block', marginTop: 0, padding: '8px 14px' }}>
-            Вся команда
-          </button>
-        </div>
+      {(error || period === 'month') && (
+        <p style={{ textAlign: 'center', fontSize: 13, opacity: 0.65, margin: '10px 0 0' }}>
+          {error ? 'Не удалось загрузить рейтинг' : total < GOAL ? `До общей цели ${GOAL} осталось ${GOAL - total}` : 'Цель команды выполнена! 🎉'}
+        </p>
       )}
-      <Crew key={period} people={ranked} sel={sel} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete} />
+      <Crew key={period} people={ranked} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete} />
     </div>
   );
 }
