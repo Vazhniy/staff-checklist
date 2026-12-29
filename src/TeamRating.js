@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
+import Crew from './Crew';
 
 const GOAL = 1000; // общая цель команды на месяц
 const COLORS = ['#2f4cff', '#00b39a', '#ff6a57', '#f5b400', '#a855f7', '#ec4899', '#22c55e', '#06b6d4'];
@@ -114,13 +115,12 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
 
   const row = { display: 'block', width: '100%', marginTop: 10, padding: '14px 16px', borderRadius: 16,
     background: 'rgba(128,128,140,.14)', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
-  const line = { display: 'flex', justifyContent: 'space-between', fontWeight: 600 };
 
   return (
     <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         {[['month', 'За месяц'], ['all', 'За всё время']].map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={period === key} onClick={() => setMode(key)}
+          <button key={key} type="button" aria-pressed={period === key} onClick={() => { setMode(key); setSel(null); }}
             style={{ ...row, marginTop: 0, textAlign: 'center', padding: 10, border: `2px solid ${period === key ? '#2f4cff' : 'transparent'}` }}>
             {label}
           </button>
@@ -138,30 +138,14 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
           ? `До общей цели ${GOAL} осталось ${GOAL - total}`
           : 'Цель команды выполнена! 🎉'}
       </p>
-      {ranked.map((p, i) => (
-        <div key={p.id}>
-        <button type="button" onClick={() => setSel(sel === p.id ? null : p.id)}
-          style={{ ...row, border: `2px solid ${sel === p.id ? p.color : 'transparent'}` }}>
-          <span style={line}>
-            <span>{p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1} {p.name}</span>
-            <span>{p.score}</span>
-          </span>
-          <span style={{ display: 'block', height: 8, borderRadius: 4, marginTop: 8, background: p.color,
-            width: `${ranked[0].score ? (p.score / ranked[0].score) * 100 : 0}%`, transition: 'width .6s' }} />
-          <small style={{ opacity: 0.6 }}>
-            {!ranked[0].score ? 'Выполняйте задачи, чтобы набрать баллы'
-              : p.score === ranked[0].score ? 'Лидер месяца'
-              : `До лидера: ${ranked[0].score - p.score}`}
-            {` · кошелёк 🏆 ${p.employee.points || 0} · задач ${history.filter((h) => h.employee_id === p.id).length}`}
-          </small>
-        </button>
-        {isAdmin && sel === p.id && (
-          <button type="button" style={{ ...row, color: '#ff6a57', textAlign: 'center' }} onClick={() => onDelete(p.id)}>
-            Удалить сотрудника
+      {sel !== null && (
+        <div style={{ textAlign: 'center' }}>
+          <button type="button" onClick={() => setSel(null)} style={{ ...row, width: 'auto', display: 'inline-block', marginTop: 0, padding: '8px 14px' }}>
+            Вся команда
           </button>
-        )}
         </div>
-      ))}
+      )}
+      <Crew key={period} people={ranked} sel={sel} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete} />
     </div>
   );
 }
