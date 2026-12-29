@@ -1036,7 +1036,6 @@ const App = () => {
         await loadComments();
         await loadStoreItems();
         await loadPurchasedItems();
-        checkMonthReset();
       })();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- временно, исправим при разбиении App.js на части
@@ -1053,22 +1052,7 @@ const App = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- временно, исправим при разбиении App.js на части
   }, [employees, activeTab]);
 
-  const checkMonthReset = () => {
-    const currentMonth = new Date().getMonth();
-    const storedMonth = localStorage.getItem('currentMonth');
-    if (storedMonth !== String(currentMonth)) {
-      resetPoints();
-      localStorage.setItem('currentMonth', String(currentMonth));
-    }
-  };
 
-  const resetPoints = async () => {
-    try {
-      const updated = employees.map(e => ({ ...e, points: 0 }));
-      for (const e of updated) await updateEmployeePoints(e.id, 0);
-      setEmployees(updated);
-    } catch (e) { console.error(e); }
-  };
 
   const getCurrentChecklist = () => {
     switch (activeTab) {
@@ -1654,12 +1638,6 @@ const App = () => {
   const totalChecklist = currentChecklist.length;
   const allCompleted = totalChecklist > 0 && completedChecklist === totalChecklist;
 
-  const sortedEmployees = [...employees].sort((a, b) => {
-    const aRating = a.rating || 0;
-    const bRating = b.rating || 0;
-    if (bRating !== aRating) return bRating - aRating;
-    return (b.points || 0) - (a.points || 0);
-  });
 
   const groupedHistory = history.reduce((acc, item) => {
     (acc[item.date] ||= []).push(item);
@@ -1677,13 +1655,6 @@ const App = () => {
     new Date(b.split('.').reverse().join('-')) - new Date(a.split('.').reverse().join('-'))
   );
 
-  const isEmployeeActive = (employeeId) => {
-    const today = new Date().toLocaleDateString('ru-RU');
-    return history.some(item => 
-      item.employee_id === employeeId && 
-      item.date === today
-    );
-  };
 
   const renderMessageContent = (m) => {
     if (m.has_image && m.image_data) {
@@ -2604,91 +2575,21 @@ const App = () => {
                   )}
                 </div>
               ) : (
-                <div className="employees-modern-container">
-                  <TeamRating employees={employees} />
-
-                  <div className="employees-grid">
-                    {sortedEmployees.map((employee, index) => {
-                      const isActive = isEmployeeActive(employee.id);
-                      return (
-                        <motion.div
-                          key={employee.id}
-                          className={`employee-compact-card ${isActive ? 'active' : ''}`}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.05 }}
-                          whileHover={{ 
-                            scale: 1.02,
-                            y: -5,
-                            transition: { duration: 0.2 }
-                          }}
-                        >
-                          <div className="employee-compact-header">
-                            {isActive && <div className="activity-pulse"></div>}
-                            {currentEmployee.is_admin && (
-                              <motion.button
-                                className="delete-btn-compact"
-                                onClick={() => {
-                                  if (window.confirm('Удалить сотрудника?')) {
-                                    deleteEmployeeFromServer(employee.id)
-                                      .then(() => {
-                                        setEmployees(prev => prev.filter(e => e.id !== employee.id));
-                                        showNotificationMessage('Сотрудник удалён', 'success');
-                                      })
-                                      .catch(() => showNotificationMessage('Ошибка удаления', 'error'));
-                                  }
-                                }}
-                                {...tap}
-                              >
-                                ×
-                              </motion.button>
-                            )}
-                          </div>
-
-                          <div className="employee-compact-main">
-                            <div className="employee-compact-avatar">
-                              {employee.avatar_data ? (
-                                <img src={employee.avatar_data} alt="Аватар" />
-                              ) : employee.avatar_url ? (
-                                <img src={employee.avatar_url} alt="Аватар" />
-                              ) : (
-                                <div className="employee-avatar-placeholder">
-                                  {employee.first_name?.[0]}{employee.last_name?.[0]}
-                                </div>
-                              )}
-                            </div>
-                            <div className="employee-compact-info">
-                              <h4 className="employee-compact-name">
-                                {employee.first_name} {employee.last_name}
-                              </h4>
-                              <p className="employee-compact-position">{employee.position}</p>
-                            </div>
-                          </div>
-
-                          <div className="employee-compact-stats">
-                            <div className="stat-compact">
-                              <div className="stat-icon">⭐</div>
-                              <div className="stat-value">{employee.rating || 0}</div>
-                              <div className="stat-label">Рейтинг</div>
-                            </div>
-                            <div className="stat-compact">
-                              <div className="stat-icon">🏆</div>
-                              <div className="stat-value">{employee.points || 0}</div>
-                              <div className="stat-label">Баллы</div>
-                            </div>
-                            <div className="stat-compact">
-                              <div className="stat-icon">📊</div>
-                              <div className="stat-value">
-                                {history.filter(h => h.employee_id === employee.id).length}
-                              </div>
-                              <div className="stat-label">Задач</div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <TeamRating
+                  employees={employees}
+                  history={history}
+                  isAdmin={currentEmployee.is_admin}
+                  onDelete={(id) => {
+                    if (window.confirm('Удалить сотрудника?')) {
+                      deleteEmployeeFromServer(id)
+                        .then(() => {
+                          setEmployees(prev => prev.filter(e => e.id !== id));
+                          showNotificationMessage('Сотрудник удалён', 'success');
+                        })
+                        .catch(() => showNotificationMessage('Ошибка удаления', 'error'));
+                    }
+                  }}
+                />
               )}
             </motion.section>
           )}

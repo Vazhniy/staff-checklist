@@ -6,8 +6,9 @@ const COLORS = ['#2f4cff', '#00b39a', '#ff6a57', '#f5b400', '#a855f7', '#ec4899'
 const TAU = 2 * Math.PI;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-export default function TeamRating({ employees }) {
-  const [scores, setScores] = useState({});
+export default function TeamRating({ employees, history, isAdmin, onDelete }) {
+  const [rows, setRows] = useState([]);
+  const [mode, setMode] = useState(null);
   const [error, setError] = useState(false);
   const [sel, setSel] = useState(null);
   const canvas = useRef(null);
@@ -15,31 +16,35 @@ export default function TeamRating({ employees }) {
 
   useEffect(() => {
     let alive = true;
-    supabase.from('monthly_rating').select('employee_id, score').then(({ data, error }) => {
+    supabase.from('monthly_rating').select('employee_id, score, total').then(({ data, error }) => {
       if (!alive) return;
       setError(!!error);
-      if (!error) setScores(Object.fromEntries(data.map((r) => [r.employee_id, r.score])));
+      if (!error) setRows(data);
     });
     return () => { alive = false; };
   }, [employees]);
 
+  // пока в этом месяце пусто, показываем всё время
+  const period = mode || (rows.some((r) => r.score > 0) ? 'month' : 'all');
+  const scores = Object.fromEntries(rows.map((r) => [r.employee_id, period === 'month' ? r.score : r.total]));
+
   // цвет закреплён за сотрудником и не меняется вместе с местом
   const people = [...employees]
     .sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
-    .map((e, i) => ({ id: e.id, name: e.first_name, color: COLORS[i % COLORS.length], score: scores[e.id] || 0 }));
+    .map((e, i) => ({ id: e.id, name: `${e.first_name} ${e.last_name || ''}`.trim(), employee: e, color: COLORS[i % COLORS.length], score: scores[e.id] || 0 }));
   const ranked = [...people].sort((a, b) => b.score - a.score);
   const total = people.reduce((s, p) => s + p.score, 0);
   const picked = people.find((p) => p.id === sel);
 
-  const data = useRef({ people, sel });
-  data.current = { people, sel };
+  const data = useRef({ people, sel, period });
+  data.current = { people, sel, period };
 
   useEffect(() => {
     const cx = canvas.current.getContext('2d');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame;
     const draw = (now) => {
-      const { people, sel } = data.current;
+      const { people, sel, period } = data.current;
       const parts = people.map((p) => {
         const prev = shown.current[p.id] || 0;
         const v = still ? p.score : prev + (p.score - prev) * 0.06;
@@ -47,7 +52,8 @@ export default function TeamRating({ employees }) {
         return { id: p.id, v, c: rgb(p.color) };
       }).filter((p) => p.v > 0.5);
       const sum = parts.reduce((s, p) => s + p.v, 0);
-      const end = (sum / Math.max(GOAL, sum)) * TAU;
+      const end = (sum / Math.max(period === 'month' ? GOAL : 1, sum)) * TAU;
+      const full = end > TAU - 0.01;
       const R = 270, W = 86;
       cx.clearRect(0, 0, 720, 720);
       cx.save();
@@ -63,6 +69,11 @@ export default function TeamRating({ employees }) {
           a += (p.v / sum) * end;
           return { ...p, mid };
         });
+        if (full) {
+          const f = stops[0], l = stops[stops.length - 1];
+          stops.unshift({ ...l, mid: l.mid - TAU });
+          stops.push({ ...f, mid: f.mid + TAU });
+        }
         const wave = still ? -9 : ((now / 2600) % 1) * (end + 1.6) - 0.8;
         const color = (t) => {
           const j = stops.findIndex((s) => s.mid >= t);
@@ -85,14 +96,14 @@ export default function TeamRating({ employees }) {
           cx.fillStyle = color(t);
           cx.beginPath(); cx.arc(R * Math.cos(t), R * Math.sin(t), W / 2, 0, TAU); cx.fill();
         };
-        cap(0);
+        if (!full) cap(0);
         const steps = Math.ceil(end * 60);
         for (let k = 0; k < steps; k++) {
           const x = (end * k) / steps, y = (end * (k + 1)) / steps;
           cx.strokeStyle = color((x + y) / 2);
           cx.beginPath(); cx.arc(0, 0, R, x, Math.min(end, y + 0.004)); cx.stroke();
         }
-        cap(end);
+        if (!full) cap(end);
       }
       cx.restore();
       frame = requestAnimationFrame(draw);
@@ -107,6 +118,14 @@ export default function TeamRating({ employees }) {
 
   return (
     <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {[['month', 'За месяц'], ['all', 'За всё время']].map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={period === key} onClick={() => setMode(key)}
+            style={{ ...row, marginTop: 0, textAlign: 'center', padding: 10, border: `2px solid ${period === key ? '#2f4cff' : 'transparent'}` }}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div style={{ position: 'relative', maxWidth: 300, margin: '0 auto' }}>
         <canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -115,12 +134,13 @@ export default function TeamRating({ employees }) {
         </div>
       </div>
       <p style={{ textAlign: 'center' }}>
-        {error ? 'Не удалось загрузить рейтинг' : total < GOAL
+        {error ? 'Не удалось загрузить рейтинг' : period === 'all' ? 'Все заработанные баллы' : total < GOAL
           ? `До общей цели ${GOAL} осталось ${GOAL - total}`
           : 'Цель команды выполнена! 🎉'}
       </p>
       {ranked.map((p, i) => (
-        <button key={p.id} type="button" onClick={() => setSel(sel === p.id ? null : p.id)}
+        <div key={p.id}>
+        <button type="button" onClick={() => setSel(sel === p.id ? null : p.id)}
           style={{ ...row, border: `2px solid ${sel === p.id ? p.color : 'transparent'}` }}>
           <span style={line}>
             <span>{p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1} {p.name}</span>
@@ -132,8 +152,15 @@ export default function TeamRating({ employees }) {
             {!ranked[0].score ? 'Выполняйте задачи, чтобы набрать баллы'
               : p.score === ranked[0].score ? 'Лидер месяца'
               : `До лидера: ${ranked[0].score - p.score}`}
+            {` · кошелёк 🏆 ${p.employee.points || 0} · задач ${history.filter((h) => h.employee_id === p.id).length}`}
           </small>
         </button>
+        {isAdmin && sel === p.id && (
+          <button type="button" style={{ ...row, color: '#ff6a57', textAlign: 'center' }} onClick={() => onDelete(p.id)}>
+            Удалить сотрудника
+          </button>
+        )}
+        </div>
       ))}
     </div>
   );
