@@ -2,14 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 import Crew from './Crew';
 
-const GOAL = 1000; // общая цель команды на месяц
 const COLORS = ['#2f4cff', '#00b39a', '#ff6a57', '#f5b400', '#a855f7', '#ec4899', '#22c55e', '#06b6d4'];
 const TAU = 2 * Math.PI;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 export default function TeamRating({ employees, history, isAdmin, onDelete }) {
   const [rows, setRows] = useState([]);
-  const [mode, setMode] = useState(null);
   const [error, setError] = useState(false);
   const [sel, setSel] = useState(null);
   const canvas = useRef(null);
@@ -25,19 +23,18 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
     return () => { alive = false; };
   }, [employees]);
 
-  // пока в этом месяце пусто, показываем всё время
-  const period = mode || (rows.some((r) => r.score > 0) ? 'month' : 'all');
-  const scores = Object.fromEntries(rows.map((r) => [r.employee_id, period === 'month' ? r.score : r.total]));
+  const scores = Object.fromEntries(rows.map((r) => [r.employee_id, r.total]));
 
   // цвет закреплён за сотрудником и не меняется вместе с местом
   const people = [...employees]
     .sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
     .map((e, i) => ({ id: e.id, name: `${e.first_name} ${e.last_name || ''}`.trim(), employee: e, color: COLORS[i % COLORS.length], score: scores[e.id] || 0 }));
   const ranked = [...people].sort((a, b) => b.score - a.score);
-  const total = people.reduce((s, p) => s + p.score, 0);
 
-  const data = useRef({ people, sel, period });
-  data.current = { people, sel, period };
+  // всегда кто-то выбран: пока не листали, это лидер
+  const active = people.some((p) => p.id === sel) ? sel : (ranked[0] ? ranked[0].id : null);
+  const data = useRef({ people, sel: active });
+  data.current = { people, sel: active };
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,7 +42,7 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
     const draw = (now) => {
       if (!canvas.current) { frame = requestAnimationFrame(draw); return; }
       const cx = canvas.current.getContext('2d');
-      const { people, sel, period } = data.current;
+      const { people, sel } = data.current;
       const parts = people.map((p) => {
         const prev = shown.current[p.id] || 0;
         const v = still ? p.score : prev + (p.score - prev) * 0.06;
@@ -53,7 +50,7 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
         return { id: p.id, v, c: rgb(p.color) };
       }).filter((p) => p.v > 0.5);
       const sum = parts.reduce((s, p) => s + p.v, 0);
-      const end = (sum / Math.max(period === 'month' ? GOAL : 1, sum)) * TAU;
+      const end = sum > 0 ? TAU : 0;
       const full = end > TAU - 0.01;
       const R = 270, W = 86;
       cx.clearRect(0, 0, 720, 720);
@@ -116,19 +113,8 @@ export default function TeamRating({ employees, history, isAdmin, onDelete }) {
 
   return (
     <div style={{ maxWidth: 420, margin: '0 auto' }}>
-      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', width: 230, margin: '0 auto 10px', padding: 4, borderRadius: 999, background: 'rgba(128,128,140,.16)' }}>
-        <span aria-hidden="true" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: 'calc(50% - 4px)', borderRadius: 999,
-          background: 'linear-gradient(120deg,#2f4cff,#a855f7)', boxShadow: '0 4px 14px #5b4cff66',
-          transform: `translateX(${period === 'all' ? '100%' : '0'})`, transition: 'transform .45s cubic-bezier(.3,1.4,.5,1)' }} />
-        {[['month', '🔥 Сезон'], ['all', '👑 Легенды']].map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={period === key} onClick={() => { setMode(key); setSel(null); }}
-            style={{ position: 'relative', border: 0, background: 'none', padding: '7px 0', font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', cursor: 'pointer' }}>
-            {label}
-          </button>
-        ))}
-      </div>
       {error && <p style={{ textAlign: 'center', fontSize: 13 }}>Не удалось загрузить рейтинг</p>}
-      <Crew people={ranked} sel={sel} total={total} goal={period === 'month' ? GOAL : 0} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete}
+      <Crew people={ranked} sel={active} onSelect={setSel} history={history} isAdmin={isAdmin} onDelete={onDelete}
         ring={<canvas ref={canvas} width="720" height="720" style={{ width: '100%', display: 'block' }} />} />
     </div>
   );

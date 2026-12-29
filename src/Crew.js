@@ -1,23 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const CSS = `
-.crew-box{position:relative;width:min(100%,340px,42vh);aspect-ratio:1;margin:0 auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.crew-box{position:relative;width:min(100%,360px,46vh);aspect-ratio:1;margin:0 auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .crew{position:absolute;inset:20%;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:50%;transition:opacity .45s ease}
 .crew::-webkit-scrollbar{display:none}
-.crew.team{opacity:0}
+.crew-orb{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid;background:rgba(30,30,36,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;animation:crewIn .5s cubic-bezier(.3,1.6,.5,1) both,crewBob 3.5s ease-in-out infinite}
+.crew-orb b{font-size:18px}.crew-orb small{font-size:9px;opacity:.6}
+.crew-name{margin:14px 0 0;font-size:18px;animation:crewRiseIn .4s ease both}
+@keyframes crewIn{from{opacity:0;transform:scale(.3)}}
+@keyframes crewBob{50%{transform:translateY(-5px)}}
+@keyframes crewRiseIn{from{opacity:0;transform:translateY(8px)}}
 .crew-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .crew-slide b{font-size:24px}.crew-slide small{opacity:.6;font-size:11px}
 .crew-face{width:66%;height:auto;animation:crewFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}
-.crew-over{position:absolute;inset:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;transition:opacity .45s ease}
 .crew-ear{transform-box:fill-box;transform-origin:50% 100%;animation:crewEar 3.6s ease-in-out infinite}
 @keyframes crewEar{0%,68%,100%{transform:rotate(0)}74%{transform:rotate(-11deg)}80%{transform:rotate(6deg)}86%{transform:rotate(-4deg)}}
-.crew-card{margin-top:10px;padding:12px;border-radius:22px;background:rgba(128,128,140,.13);min-height:104px;animation:crewIn .45s ease both}
-.crew-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
-.crew-stats div+div{border-left:1px solid rgba(128,128,140,.25)}
-.crew-stats b{display:block;font-size:21px}.crew-stats small{opacity:.55;font-size:11px}
-.crew-track{height:6px;border-radius:3px;background:rgba(128,128,140,.25);margin-top:10px;overflow:hidden}
-.crew-track i{display:block;height:100%;border-radius:3px;transition:width .8s ease}
-@keyframes crewIn{from{opacity:0;transform:translateY(8px)}}
 @keyframes crewFloat{0%,100%{transform:translateY(0) rotate(-3deg)}25%{transform:translateY(-6px) scale(.98,1.03)}50%{transform:translateY(0) rotate(3deg) scale(1.03,.97)}75%{transform:translateY(-6px)}}
 @keyframes crewBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 .crew-eyes{transform-origin:60px 52px;animation:crewBlink 4s infinite}
@@ -37,7 +34,7 @@ const CSS = `
 @keyframes crewRise{0%{opacity:0;transform:translate(var(--x),50px) scale(.5)}30%{opacity:1}100%{opacity:0;transform:translate(var(--x),-95px) scale(1.2)}}
 @keyframes crewFall{0%{opacity:0;transform:translate(var(--x),-90px) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),75px) rotate(var(--r))}}
 @keyframes crewOrbit{0%{opacity:0;transform:rotate(var(--a)) translateX(85px) rotate(calc(-1*var(--a)))}20%,80%{opacity:1}100%{opacity:0;transform:rotate(calc(var(--a) + 360deg)) translateX(85px) rotate(calc(-1*var(--a) - 360deg))}}
-@media(prefers-reduced-motion:reduce){.crew-face,.crew-ear,.crew-card,.crew-eyes,.crew-dot,.crew-cloud{animation:none}.crew-fx{display:none}}
+@media(prefers-reduced-motion:reduce){.crew-face,.crew-ear,.crew-orb,.crew-name,.crew-eyes,.crew-dot,.crew-cloud{animation:none}.crew-fx{display:none}}
 `;
 
 // свои смайлы: у каждого своя пара глаз и рот
@@ -203,7 +200,7 @@ function Face({ id, color, mood, animal }) {
   );
 }
 
-export default function Crew({ people, sel, total, goal, ring, onSelect, history, isAdmin, onDelete }) {
+export default function Crew({ people, sel, ring, onSelect, history, isAdmin, onDelete }) {
   const box = useRef(null);
   const [index, setIndex] = useState(0);
   const [thought, setThought] = useState(null);
@@ -246,7 +243,6 @@ export default function Crew({ people, sel, total, goal, ring, onSelect, history
     const slide = el.firstChild.offsetWidth;
     const n = Math.max(0, Math.min(people.length - 1, Math.round(el.scrollLeft / slide)));
     if (n !== i) { dismiss(); setIndex(n); onSelect(people[n].id); }
-    else if (sel === null && el.scrollLeft % slide) onSelect(people[n].id);
   };
   // шутки не повторяются, пока не закончатся все из своей группы
   const think = (n) => {
@@ -267,21 +263,22 @@ export default function Crew({ people, sel, total, goal, ring, onSelect, history
     box.current.scrollTo({ left: n * box.current.firstChild.offsetWidth, behavior: 'smooth' });
     setIndex(n);
   };
-  const center = { display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 };
-  const team = sel === null;
-  const mine = thought && !team && thought.id === p.id;
-  const tapCenter = (e) => {
-    e.stopPropagation();
-    if (team) onSelect(p.id); else think(i);
-  };
+  const mine = thought && thought.id === p.id;
+  const tapCenter = () => think(i);
+  // спутники на кольце: цифры выбранного сотрудника
+  const orb = (pos, value, label, delay) => (
+    <div key={`${p.id}-${label}`} className="crew-orb" style={{ ...pos, borderColor: p.color, boxShadow: `0 0 16px ${p.color}66`, animationDelay: `${delay}s, ${delay + 0.5}s` }}>
+      <b>{value}</b><small>{label}</small>
+    </div>
+  );
 
   return (
     <div style={{ textAlign: 'center' }}>
       <style>{CSS}</style>
-      <div className="crew-box" onClick={() => { dismiss(); onSelect(null); }}>
+      <div className="crew-box">
         {ring}
         {mine && <Effects key={thought.key} mood={thought.mood} color={p.color} out={thought.out} />}
-        <div className={`crew${team ? ' team' : ''}`} ref={box} onScroll={onScroll} onClick={tapCenter}
+        <div className="crew" ref={box} onScroll={onScroll} onClick={tapCenter}
           role="button" tabIndex={0} aria-label={`${p.name}: показать мысль`}
           onKeyDown={(e) => { if (e.key === 'Enter') tapCenter(e); }}>
           {people.map((x) => (
@@ -294,10 +291,13 @@ export default function Crew({ people, sel, total, goal, ring, onSelect, history
             </div>
           ))}
         </div>
-        <div className="crew-over" style={{ opacity: team ? 1 : 0 }}>
-          <b style={{ fontSize: 44 }}>{total}</b>
-          <span style={{ opacity: 0.6, fontSize: 13 }}>баллов у команды</span>
-        </div>
+        {orb({ left: '-2%', top: '2%' }, p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1, 'место', 0)}
+        {orb({ left: '-2%', bottom: '2%' }, tasks, 'задач', 0.1)}
+        {orb({ right: '-2%', bottom: '2%' }, p.employee.points || 0, '🏆 баллы', 0.2)}
+        {isAdmin && (
+          <button type="button" aria-label="Удалить сотрудника" onClick={() => onDelete(p.id)}
+            style={{ position: 'absolute', right: 0, top: 0, width: 30, height: 30, minWidth: 0, minHeight: 0, padding: 0, borderRadius: 15, border: 0, background: 'rgba(128,128,140,.2)', color: '#ff6a57', fontSize: 18 }}>×</button>
+        )}
         <div className={`crew-thought${thought && thought.out ? ' out' : ''}`} aria-live="polite">
           {mine && (
             <React.Fragment key={thought.key}>
@@ -308,45 +308,13 @@ export default function Crew({ people, sel, total, goal, ring, onSelect, history
           )}
         </div>
       </div>
-      <div style={center}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 }}>
         {people.map((x, n) => (
           <button key={x.id} type="button" aria-label={x.name} onClick={() => go(n)}
-            style={{ width: 9, height: 9, minWidth: 0, minHeight: 0, padding: 0, border: 0, borderRadius: 5, background: x.color, opacity: !team && n === i ? 1 : 0.35 }} />
+            style={{ width: 9, height: 9, minWidth: 0, minHeight: 0, padding: 0, border: 0, borderRadius: 5, background: x.color, opacity: n === i ? 1 : 0.35 }} />
         ))}
       </div>
-      {team ? (
-        <div className="crew-card" key="team">
-          <b>Команда «На дне»</b>
-          <div className="crew-stats">
-            <div><b>{people.length}</b><small>в строю</small></div>
-            <div><b>{history.filter((h) => people.some((x) => x.id === h.employee_id)).length}</b><small>задач</small></div>
-            <div><b>👑 {leader ? people[0].employee.first_name : '—'}</b><small>лидер</small></div>
-          </div>
-          {goal && (
-            <>
-              <div className="crew-track"><i style={{ width: `${Math.min(100, (total / goal) * 100)}%`, background: 'linear-gradient(90deg,#2f4cff,#00b39a,#ff6a57)' }} /></div>
-              <small style={{ opacity: 0.55, fontSize: 11 }}>{total < goal ? `До цели ${goal}: ещё ${goal - total}` : 'Цель взята! 🎉'}</small>
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="crew-card" key={p.id} style={{ background: `linear-gradient(160deg, ${p.color}40, rgba(128,128,140,.1) 70%)` }}>
-          <b>{animals[p.id].name} {p.name}</b>
-          <div className="crew-stats">
-            <div><b>{p.score > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b><small>место</small></div>
-            <div><b>{tasks}</b><small>задач</small></div>
-            <div><b>{p.employee.points || 0}</b><small>🏆 кошелёк</small></div>
-          </div>
-          <div className="crew-track"><i style={{ width: `${leader ? (p.score / leader) * 100 : 0}%`, background: p.color }} /></div>
-          <small style={{ opacity: 0.55, fontSize: 11 }}>
-            {!leader ? 'Гонка ещё не началась' : p.score === leader ? 'Впереди всех' : `До лидера: ${leader - p.score}`}
-          </small>
-          {isAdmin && (
-            <button type="button" aria-label="Удалить сотрудника" onClick={() => onDelete(p.id)}
-              style={{ display: 'block', margin: '2px auto 0', border: 0, background: 'none', color: '#ff6a57', fontSize: 11, padding: 4 }}>Удалить сотрудника</button>
-          )}
-        </div>
-      )}
+      <h3 key={p.id} className="crew-name">{animals[p.id].name} {p.name}</h3>
     </div>
   );
 }
