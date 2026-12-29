@@ -1,22 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const CSS = `
-.crew{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 19% 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.crew{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:30px 19% 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .crew::-webkit-scrollbar{display:none}
 .crew-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;transition:transform .35s,opacity .35s;transform:scale(.72);opacity:.45}
 .crew-slide.on{transform:none;opacity:1}
 .crew-face{width:132px;height:132px;animation:crewFloat 3.2s ease-in-out infinite}
 .crew-eyes{transform-origin:60px 52px;animation:crewBlink 4s infinite}
-.crew-thought{height:96px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;margin-top:-6px}
-.crew-dot{display:block;border-radius:50%;background:#fff;opacity:0;animation:crewPop .25s forwards}
-.crew-cloud{background:#fff;color:#17171c;border-radius:22px;padding:10px 16px;font-size:13px;line-height:1.35;max-width:260px;opacity:0;animation:crewPop .45s .3s cubic-bezier(.3,1.6,.5,1) forwards}
-.crew-hint{font-size:12px;opacity:.45;margin-top:14px}
-.crew-react{animation:crewShake .5s}
-@keyframes crewPop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
-@keyframes crewShake{25%{transform:rotate(-9deg) scale(1.08)}60%{transform:rotate(7deg) scale(1.04)}}
-@keyframes crewFloat{50%{transform:translateY(-8px)}}
-@keyframes crewBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-@media(prefers-reduced-motion:reduce){.crew-face,.crew-eyes,.crew-react{animation:none}.crew-dot,.crew-cloud{animation:none;opacity:1}}
+.crew-thought{height:112px;display:flex;flex-direction:column;align-items:center;margin-top:-6px;transition:opacity .6s ease,transform .6s ease}
+.crew-thought.out{opacity:0;transform:translateY(-10px) scale(.9)}
+.crew-dot{display:block;border-radius:50%;background:#fff;animation:crewPop .4s ease both}
+.crew-cloud{background:#fff;color:#17171c;border-radius:22px;padding:10px 16px;font-size:13px;line-height:1.35;max-width:260px;animation:crewPop .6s .2s cubic-bezier(.25,1.4,.4,1) both}
+.crew-stage{position:relative}
+.crew-mood{transition:opacity .5s ease}
+.crew-fx{position:absolute;inset:0;pointer-events:none;transition:opacity .6s ease}
+.crew-fx.out{opacity:0}
+.crew-p{position:absolute;left:50%;top:50%;font-size:24px;margin:-14px 0 0 -14px;opacity:0;animation:2.2s ease-in-out infinite both}
+.crew-glow{position:absolute;inset:-14px;border-radius:50%;opacity:0;animation:crewGlow 1.8s ease-in-out infinite}
+@keyframes crewPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes crewGlow{50%{opacity:.55;transform:scale(1.12)}}
+@keyframes crewBurst{0%{opacity:0;transform:translate(0,0) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1.25) rotate(var(--r))}}
+@keyframes crewRise{0%{opacity:0;transform:translate(var(--x),50px) scale(.5)}30%{opacity:1}100%{opacity:0;transform:translate(var(--x),-95px) scale(1.2)}}
+@keyframes crewFall{0%{opacity:0;transform:translate(var(--x),-90px) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),75px) rotate(var(--r))}}
+@keyframes crewOrbit{0%{opacity:0;transform:rotate(var(--a)) translateX(85px) rotate(calc(-1*var(--a)))}20%,80%{opacity:1}100%{opacity:0;transform:rotate(calc(var(--a) + 360deg)) translateX(85px) rotate(calc(-1*var(--a) - 360deg))}}
+@media(prefers-reduced-motion:reduce){.crew-face,.crew-eyes,.crew-dot,.crew-cloud{animation:none}.crew-fx{display:none}}
 `;
 
 // свои смайлы: у каждого своя пара глаз и рот
@@ -38,8 +45,41 @@ const MOODS = {
   joy: [<><path d="M35 56q9-16 18 0M67 56q9-16 18 0" /></>, 'M38 72q22 36 44 0z'],
   shock: [<><circle cx="44" cy="50" r="10" /><circle cx="76" cy="50" r="10" /></>, 'M60 72a9 11 0 1 0 .1 0z'],
   dead: [<><path d="M37 45l14 14M51 45L37 59M69 45l14 14M83 45L69 59" /></>, 'M42 80q6-6 12 0t12 0t12 0'],
+  bored: [<><path d="M35 54h18M67 54h18" /></>, 'M46 80h28'],
   crazy: [<><circle cx="44" cy="50" r="11" /><circle cx="78" cy="54" r="3" /></>, 'M40 76l8 8 8-8 8 8 8-8 8 8'],
 };
+
+// эффект настроения: значки, тип движения, движение самого аватара
+const FX = {
+  smug: [['⭐', '✨', '👑'], 'crewOrbit', ['rotate(0)', 'rotate(-10deg) scale(1.08)', 'rotate(6deg) scale(1.05)', 'rotate(0)']],
+  angry: [['🔥', '💢', '🔥'], 'crewRise', ['translateX(0)', 'translateX(-9px)', 'translateX(9px)', 'translateX(-7px)', 'translateX(7px)', 'translateX(0)']],
+  sad: [['💧', '🌧️', '💔'], 'crewFall', ['translateY(0) scale(1)', 'translateY(12px) scale(1.05,.9)', 'translateY(0) scale(1)']],
+  joy: [['🎉', '⭐', '🍾', '✨'], 'crewBurst', ['translateY(0)', 'translateY(-24px) scale(.96,1.06)', 'translateY(0) scale(1.08,.92)', 'translateY(-10px)', 'translateY(0)']],
+  shock: [['❗', '⚡', '❓'], 'crewBurst', ['scale(1)', 'scale(1.22)', 'scale(.94)', 'scale(1)']],
+  dead: [['💩', '🪰', '👻', '💩'], 'crewRise', ['rotate(0)', 'rotate(14deg) translateY(8px)', 'rotate(14deg) translateY(8px)', 'rotate(0)']],
+  crazy: [['🤪', '🌀', '💥', '🍋'], 'crewOrbit', ['rotate(0)', 'rotate(180deg) scale(1.1)', 'rotate(360deg)']],
+  bored: [['💤', '🥱', '🙄'], 'crewRise', ['rotate(0)', 'rotate(-7deg) translateY(6px)', 'rotate(0)']],
+};
+
+function Effects({ mood, color, out }) {
+  const [icons, motion] = FX[mood];
+  return (
+    <div className={`crew-fx${out ? ' out' : ''}`} aria-hidden="true">
+      <div className="crew-glow" style={{ background: `radial-gradient(${color}, transparent 70%)` }} />
+      {Array.from({ length: 10 }, (_, k) => {
+        const a = k * 36;
+        return (
+          <span key={k} className="crew-p" style={{
+            '--a': `${a}deg`, '--r': `${k % 2 ? 40 : -40}deg`,
+            '--x': motion === 'crewBurst' ? `${Math.round(Math.cos(a * Math.PI / 180) * 105)}px` : `${(k % 5) * 36 - 72}px`,
+            '--y': `${Math.round(Math.sin(a * Math.PI / 180) * 95)}px`,
+            animationName: motion, animationDelay: `${(k % 5) * 0.18}s`,
+          }}>{icons[k % icons.length]}</span>
+        );
+      })}
+    </div>
+  );
+}
 
 const JOKES = {
   leader: [
@@ -51,7 +91,7 @@ const JOKES = {
     ['smug', 'Не завидуй. Ладно, завидуй, мне приятно.'],
     ['joy', '{rival}, я тебя вижу в зеркале заднего вида. Очень маленького.'],
     ['angry', 'Кто тронет мою корону, моет пепельницы до пенсии.'],
-    ['smug', 'Отдыхайте, ребята. Вам, похоже, не впервой.'],
+    ['bored', 'Отдыхайте, ребята. Вам, похоже, не впервой.'],
     ['shock', 'А повышение за это дают? Нет?! Только баллы?!'],
     ['smug', 'Я не лучший бармен. Просто остальные очень стараются мне помочь.'],
     ['crazy', 'Спал три часа. Зато первый. Приоритеты!'],
@@ -71,12 +111,12 @@ const JOKES = {
     ['dead', 'Я не умер. Я на закрытии выходных.'],
     ['joy', 'Отставание {gap}. Совпадение? Нет, лень.'],
     ['crazy', 'План простой: подсыпать {rival} в смену все инвентаризации.'],
-    ['smug', 'Я берегу силы. Уже третий месяц.'],
+    ['bored', 'Я берегу силы. Уже третий месяц.'],
     ['angry', 'Ещё один «идеальный» отчёт от {rival}, и я кусаюсь.'],
   ],
   zero: [
     ['dead', 'Ноль баллов. Патологоанатом сказал, что рейтинг не спасти.'],
-    ['sad', 'Я тут просто для атмосферы.'],
+    ['bored', 'Я тут просто для атмосферы.'],
     ['shock', 'Ноль?! А кто тогда всё это время стоял за стойкой?'],
     ['dead', 'Моя активность объявлена в розыск.'],
     ['smug', 'Ноль — это не провал. Это интрига.'],
@@ -84,18 +124,26 @@ const JOKES = {
     ['joy', 'Зато ниже падать некуда!'],
     ['crazy', 'Коплю баллы мысленно. Мысленно я уже миллионер.'],
     ['dead', 'Здесь покоится моя мотивация. Цветы не нести, нести кофе.'],
-    ['angry', 'Начну с понедельника. Какого именно, не спрашивайте.'],
+    ['bored', 'Начну с понедельника. Какого именно, не спрашивайте.'],
   ],
 };
 
 function Face({ id, color, mood }) {
   const h = hash(id);
-  const [eyes, mouth] = mood ? MOODS[mood] : [EYES[h % EYES.length], MOUTHS[(h >>> 3) % MOUTHS.length]];
+  const last = useRef('joy');
+  if (mood) last.current = mood;
+  const [eyes, mouth] = MOODS[last.current];
+  const layer = (e, m, on, blink) => (
+    <g className="crew-mood" style={{ opacity: on ? 1 : 0 }}>
+      <g className={blink ? 'crew-eyes' : undefined} fill="#fff" stroke="#fff" strokeWidth="5" strokeLinecap="round">{e}</g>
+      <path d={m} fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  );
   return (
     <svg className="crew-face" viewBox="-10 -10 140 140" style={{ filter: `drop-shadow(0 0 18px ${color})` }} aria-hidden="true">
       <rect x="8" y="8" width="104" height="104" rx={h % 2 ? 52 : 40} fill={color} />
-      <g className={mood ? undefined : 'crew-eyes'} fill="#fff" stroke="#fff" strokeWidth="5" strokeLinecap="round">{eyes}</g>
-      <path d={mouth} fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      {layer(EYES[h % EYES.length], MOUTHS[(h >>> 3) % MOUTHS.length], !mood, true)}
+      {layer(eyes, mouth, !!mood, false)}
     </svg>
   );
 }
@@ -106,11 +154,30 @@ export default function Crew({ people, onSelect, history, isAdmin, onDelete }) {
   const [thought, setThought] = useState(null);
   const bags = useRef({});
 
-  useEffect(() => {
-    if (!thought) return undefined;
-    const t = setTimeout(() => setThought(null), 5000);
-    return () => clearTimeout(t);
-  }, [thought]);
+  const timers = useRef([]);
+  const stages = useRef({});
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const dismiss = () => {
+    clear();
+    setThought((t) => t && { ...t, out: true });
+    later(() => setThought(null), 600);
+  };
+  const show = (next) => {
+    clear();
+    const start = () => {
+      setThought(next);
+      const el = stages.current[next.id];
+      if (el && el.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.animate(FX[next.mood][2].map((transform) => ({ transform })), { duration: 1100, easing: 'ease-in-out', iterations: 2 });
+      }
+      later(() => setThought((t) => t && { ...t, out: true }), 4500);
+      later(() => setThought(null), 5100);
+    };
+    if (thought) { setThought({ ...thought, out: true }); later(start, 350); } else start();
+  };
 
   if (!people.length) return null;
   const i = Math.min(index, people.length - 1);
@@ -122,7 +189,7 @@ export default function Crew({ people, onSelect, history, isAdmin, onDelete }) {
     const el = box.current;
     const slide = el.firstChild.offsetWidth;
     const n = Math.max(0, Math.min(people.length - 1, Math.round(el.scrollLeft / slide)));
-    if (n !== i) { setThought(null); setIndex(n); onSelect(people[n].id); }
+    if (n !== i) { dismiss(); setIndex(n); onSelect(people[n].id); }
   };
   // шутки не повторяются, пока не закончатся все из своей группы
   const think = (n) => {
@@ -135,10 +202,10 @@ export default function Crew({ people, onSelect, history, isAdmin, onDelete }) {
     const [mood, text] = JOKES[kind][k];
     const rivalPerson = kind === 'leader' ? people.find((y) => y.id !== x.id) : people[0];
     const rival = rivalPerson ? rivalPerson.employee.first_name : 'соперник';
-    setThought({ id: x.id, mood, key: Date.now(), text: text.replace(/\{rival\}/g, rival).replace(/\{gap\}/g, leader - x.score + 1) });
+    show({ id: x.id, mood, key: Date.now(), text: text.replace(/\{rival\}/g, rival).replace(/\{gap\}/g, leader - x.score + 1) });
   };
   const go = (n) => {
-    if (n !== i) setThought(null);
+    if (n !== i) dismiss();
     onSelect(people[n].id);
     box.current.scrollTo({ left: n * box.current.firstChild.offsetWidth, behavior: 'smooth' });
     setIndex(n);
@@ -153,21 +220,22 @@ export default function Crew({ people, onSelect, history, isAdmin, onDelete }) {
         {people.map((x, n) => (
           <div key={x.id} className={`crew-slide${n === i ? ' on' : ''}`}
             onClick={() => { if (n === i) { onSelect(x.id); think(n); } else go(n); }}>
-            <div key={thought && thought.id === x.id ? thought.key : 'idle'} className={thought && thought.id === x.id ? 'crew-react' : undefined}>
-              <Face id={x.id} color={x.color} mood={thought && thought.id === x.id ? thought.mood : null} />
+            <div className="crew-stage">
+              {thought && thought.id === x.id && <Effects key={thought.key} mood={thought.mood} color={x.color} out={thought.out} />}
+              <div ref={(el) => { stages.current[x.id] = el; }}>
+                <Face id={x.id} color={x.color} mood={thought && thought.id === x.id && !thought.out ? thought.mood : null} />
+              </div>
             </div>
           </div>
         ))}
       </div>
-      <div className="crew-thought" aria-live="polite">
-        {thought ? (
+      <div className={`crew-thought${thought && thought.out ? ' out' : ''}`} aria-live="polite">
+        {thought && (
           <React.Fragment key={thought.key}>
             <span className="crew-dot" style={{ width: 7, height: 7 }} />
-            <span className="crew-dot" style={{ width: 12, height: 12, margin: '3px 0 4px', animationDelay: '.15s' }} />
+            <span className="crew-dot" style={{ width: 12, height: 12, margin: '3px 0 4px', animationDelay: '.1s' }} />
             <div className="crew-cloud">{thought.text}</div>
           </React.Fragment>
-        ) : (
-          <div className="crew-hint">Тапни по мне 👆</div>
         )}
       </div>
       <div style={center}>
